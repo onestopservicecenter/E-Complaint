@@ -79,7 +79,7 @@ button{background:#0869b4;color:white;border:0;border-radius:8px;padding:13px 22
 <div class="field"><label for="address">ที่อยู่ <span class="req">*</span></label><textarea id="address" maxlength="1000" required></textarea></div>
 <div class="field"><label for="identityCard">สำเนาบัตรประชาชน <span class="req">*</span></label><input id="identityCard" type="file" accept="image/jpeg,image/png,image/webp" required><small>อัปโหลดไฟล์ที่รองรับ 1 รายการ: image ขนาดสูงสุด 10 MB</small></div>
 <div class="field"><label for="contactAddress">ที่อยู่ที่สามารถติดต่อได้ <span class="req">*</span></label><textarea id="contactAddress" maxlength="1000" required></textarea></div>
-<div class="grid"><div class="field"><label for="phone">โทรศัพท์ที่สามารถติดต่อได้ <span class="req">*</span></label><input id="phone" type="tel" maxlength="30" required></div>
+<div class="grid"><div class="field"><label for="phone">โทรศัพท์ที่สามารถติดต่อได้ <span class="req">*</span></label><input id="phone" type="tel" inputmode="numeric" autocomplete="tel" minlength="10" maxlength="10" pattern="[0-9]{10}" title="กรุณากรอกหมายเลขโทรศัพท์ 10 หลัก (ตัวเลขเท่านั้น)" required></div>
 <div class="field"><label for="altEmail">อีเมล (ถ้ามี)</label><input id="altEmail" type="email" maxlength="255"></div></div>
 <div class="field"><label for="lineId">LINE ID (ถ้ามี)</label><input id="lineId" maxlength="100"></div>
 <fieldset><legend>ประสงค์ให้ตอบกลับกรณีดำเนินการตรวจสอบข้อเท็จจริงแล้วเสร็จหรือไม่</legend>
@@ -107,6 +107,8 @@ button{background:#0869b4;color:white;border:0;border-radius:8px;padding:13px 22
   // The terms checkbox can always be selected. The authenticated parent page
   // separately gates all personal-data inputs until consent and site notices are ready.
   all.forEach(e=>{if(e.id!=='acceptTerms')e.disabled=true;});
+  const phone=document.getElementById("phone");
+  phone?.addEventListener("input",()=>{phone.value=phone.value.replace(/\D/g,"").slice(0,10);});
   const url=window.ECOMPLAINT_INTAKE_WEBAPP_URL;
   const link=document.getElementById("openRealForm");
   try{
