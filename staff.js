@@ -10,7 +10,7 @@ $('#findCases').onclick=()=>{casePage=1;loadStaffCases()};$('#moreCases').onclic
 function renderStaffTracking(c) {
   const holder = $('#staffTracking');
   const pdfs = (c.updates || []).flatMap(u => u.files || []).filter(f =>
-    f.mime === 'application/pdf' || /\\.pdf$/i.test(f.name || '')
+    f.mime === 'application/pdf' || /\.pdf$/i.test(f.name || '')
   );
   holder.replaceChildren();
   // This QR is a tracking-link QR, not a QR extracted from the PDF.
@@ -72,7 +72,7 @@ function renderStaffEvidence(files) {
     item.className = 'case-evidence-item';
     item.append(make('strong', f.name));
     holder.append(item);
-    const isImage = (f.mime || '').startsWith('image/') || /\\.(jpg|jpeg|png|webp)$/i.test(f.name || '');
+    const isImage = (f.mime || '').startsWith('image/') || /\.(jpg|jpeg|png|webp)$/i.test(f.name || '');
     if (isImage) {
       const imageHolder = make('div');
       item.append(imageHolder);
