@@ -155,7 +155,7 @@ function renderIntakeRoute(){
  }
  if(!frame)return;
  if(!item||!user){if(frame.getAttribute('src')&&frame.getAttribute('src')!=='about:blank')frame.src='about:blank';return}
- const frameSrc=item.path+(item.path==='complaint-reward.html'?'?v=20261130-consent-click':'');
+ const frameSrc=item.path+(item.path==='complaint-reward.html'?'?v=20261130-phone-10digit':'');
  if(frame.getAttribute('src')!==frameSrc){
   frame.onload=()=>bindIntakeFrame(item);
   frame.src=frameSrc;
