@@ -155,9 +155,10 @@ function renderIntakeRoute(){
  }
  if(!frame)return;
  if(!item||!user){if(frame.getAttribute('src')&&frame.getAttribute('src')!=='about:blank')frame.src='about:blank';return}
- if(frame.getAttribute('src')!==item.path){
+ const frameSrc=item.path+(item.path==='complaint-reward.html'?'?v=20261130-consent-click':'');
+ if(frame.getAttribute('src')!==frameSrc){
   frame.onload=()=>bindIntakeFrame(item);
-  frame.src=item.path;
+  frame.src=frameSrc;
  }else if(frame.contentDocument?.readyState==='complete'){
   // The consent/contact catalog may arrive after the form iframe loads.
   bindIntakeFrame(item);
