@@ -107,7 +107,7 @@ function bindIntakeFrame(item){
    consent.closest('p')?.insertAdjacentElement('afterend',hint);
   }
   const msg=$('#intakeMessage');if(msg)msg.textContent='ยังไม่เปิดรับข้อมูลผ่านแบบฟอร์ม กรุณารอหน่วยงานกำหนดข้อมูลติดต่อและประกาศความเป็นส่วนตัว';
-  frame.style.height=Math.max(1100,doc.documentElement.scrollHeight+48)+'px';
+  frame.style.height=Math.max(240,doc.documentElement.scrollHeight+16)+'px';
   return;
  }
  doc.querySelector('#intakeConsentHint')?.remove();
@@ -133,10 +133,10 @@ function bindIntakeFrame(item){
   form.addEventListener('submit',event=>{event.preventDefault();submitIntake(form,item).catch(e=>notice(e.message))},true);
   form.dataset.intakeBound='1';
  }
- frame.style.height=Math.max(1100,doc.documentElement.scrollHeight+48)+'px';
+ frame.style.height=Math.max(240,doc.documentElement.scrollHeight+16)+'px';
  if(frame.contentWindow?.ResizeObserver){
   const observer=new frame.contentWindow.ResizeObserver(()=>{
-   frame.style.height=Math.max(1100,doc.documentElement.scrollHeight+48)+'px';
+   frame.style.height=Math.max(240,doc.documentElement.scrollHeight+16)+'px';
   });
   observer.observe(doc.body);
  }
