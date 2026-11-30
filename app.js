@@ -104,7 +104,10 @@ function bindIntakeFrame(item){
  doc.querySelector('#openRealForm')?.remove();
  form.noValidate=false;
  form.querySelectorAll('input,textarea,select,button').forEach(el=>el.disabled=false);
- form.addEventListener('submit',event=>{event.preventDefault();submitIntake(form,item).catch(e=>notice(e.message))},true);
+ if(form.dataset.intakeBound!=='1'){
+  form.addEventListener('submit',event=>{event.preventDefault();submitIntake(form,item).catch(e=>notice(e.message))},true);
+  form.dataset.intakeBound='1';
+ }
  frame.style.height=Math.max(1100,doc.documentElement.scrollHeight+48)+'px';
  if(frame.contentWindow?.ResizeObserver){
   const observer=new frame.contentWindow.ResizeObserver(()=>{
@@ -130,6 +133,9 @@ function renderIntakeRoute(){
  if(frame.getAttribute('src')!==item.path){
   frame.onload=()=>bindIntakeFrame(item);
   frame.src=item.path;
+ }else if(frame.contentDocument?.readyState==='complete'){
+  // The consent/contact catalog may arrive after the form iframe loads.
+  bindIntakeFrame(item);
  }
 }
 function renderIdentity(){const signed=!!user;$('#identity').textContent=signed?user.email:'ยังไม่ได้เข้าสู่ระบบ';$('#login').classList.toggle('hidden',signed||cfg.googleLoginMode==='id-token');document.querySelectorAll('.google-id-login').forEach(e=>e.classList.toggle('hidden',signed));$('#logout').classList.toggle('hidden',!signed);document.querySelectorAll('.login-gate').forEach(e=>e.classList.toggle('hidden',signed));$('#complaintForm')?.classList.toggle('hidden',!signed);$('#refreshCases')?.classList.toggle('hidden',!signed);$('.tracking-results')?.classList.toggle('hidden',!signed);renderIntakeRoute();document.dispatchEvent(new Event('identity-changed'))}
