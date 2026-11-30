@@ -96,10 +96,21 @@ function bindIntakeFrame(item){
  if(!intakeNoticeReady){
   const formControls=doc.querySelectorAll('#termsGate input, form input, form textarea, form select, form button');
   formControls.forEach(el=>el.disabled=true);
+  // Let visitors acknowledge the terms even while server settings are loading;
+  // never enable the personal-data form without both required site notices.
+  const consent=doc.getElementById('acceptTerms');
+  if(consent)consent.disabled=false;
+  if(consent&&!doc.getElementById('intakeConsentHint')){
+   const hint=doc.createElement('small');
+   hint.id='intakeConsentHint';
+   hint.textContent='หากติ๊กยอมรับแล้วแต่ยังกรอกข้อมูลไม่ได้ กรุณารอระบบยืนยันข้อมูลติดต่อและประกาศความเป็นส่วนตัว';
+   consent.closest('p')?.insertAdjacentElement('afterend',hint);
+  }
   const msg=$('#intakeMessage');if(msg)msg.textContent='ยังไม่เปิดรับข้อมูลผ่านแบบฟอร์ม กรุณารอหน่วยงานกำหนดข้อมูลติดต่อและประกาศความเป็นส่วนตัว';
   frame.style.height=Math.max(1100,doc.documentElement.scrollHeight+48)+'px';
   return;
  }
+ doc.querySelector('#intakeConsentHint')?.remove();
  doc.querySelector('#notLive')?.remove();
  doc.querySelector('#openRealForm')?.remove();
  form.noValidate=false;
