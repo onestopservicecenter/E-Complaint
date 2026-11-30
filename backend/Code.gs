@@ -116,44 +116,65 @@ function intakeDetails_(caseId){
 }
 function viewCase_(u,id,staff=false){const c=case_(text_(id,70,1));if(staff)permit_(u,'cases','view',c.category);else if(u.sub!==c.ownerSub)throw Error('ไม่มีสิทธิ์เข้าถึงเรื่องนี้');audit_(u,staff?'staff-read':'owner-read',id);const updates=updates_(id).map(x=>({at:x.at,status:x.status,note:x.note,files:JSON.parse(x.files||'[]'),links:JSON.parse(x.links||'[]'),...(staff?{internal:x.internal,actor:x.actor}:{})}));return {id:c.id,subject:c.subject,category:c.category,status:status_(id),updates,...(staff?{email:c.email,name:c.name,phone:c.phone,location:c.location,details:c.details,evidence:JSON.parse(c.evidence||'[]'),intakeDetails:intakeDetails_(c.id)}:{})}}
 function checkedFiles_(files){if(!Array.isArray(files)||files.length>3)throw Error('แนบได้ไม่เกิน 3 ไฟล์');return files.map(f=>{const name=text_(f.name,180,1),b64=text_(f.base64,7000000,1);let bytes;try{bytes=Utilities.base64Decode(b64)}catch(e){throw Error('ไฟล์ไม่ถูกต้อง')}if(bytes.length>5242880||!bytes.length)throw Error('ไฟล์เกิน 5 MB หรือไฟล์ว่าง');const b=i=>(bytes[i]+256)%256;let mime='';if(b(0)===255&&b(1)===216&&b(2)===255)mime='image/jpeg';else if([137,80,78,71,13,10,26,10].every((v,i)=>b(i)===v))mime='image/png';else if([37,80,68,70,45].every((v,i)=>b(i)===v))mime='application/pdf';if(!mime)throw Error('อนุญาตเฉพาะ JPG PNG PDF');return {name,mime,bytes}})}
-// New complaints: all citizen evidence and staff replies share one private folder.
-// Legacy cases already stored in the old shared folders are not moved automatically.
-// Existing category folders were supplied by the unit; do not create or move them.
-const INTAKE_DRIVE_ROOTS_={
- reward:'1KE7EaI9nzHMRMnMs-jf0jmcV-yKIBM6O',
- 'no-reward':'1xFIrH53Ozn0GGE7R7aad5n3t1Lvl8tGT',
- inspection:'1Y7kwslaWVAN8-NtBKQ5iG0udH6tyX49R',
- ossc:'1Jv1VsV_j4N8rkQD0taNkdo-Xjo3gmg1i'
+// New complaints: evidence and staff replies are stored in private folders owned
+// by the Apps Script deploying account. Existing published/shared category folders
+// remain untouched and must never be used for storing citizen submissions.
+const INTAKE_PRIVATE_NAMES_={
+ reward:'01_ประสงค์ขอรับเงินสินบนนำจับ',
+ 'no-reward':'02_ไม่ประสงค์ขอรับเงินสินบนนำจับ',
+ inspection:'03_แจ้งตรวจสอบมาตรฐานผลิตภัณฑ์_สถานประกอบการ',
+ ossc:'04_ร้องเรียนการบริการ_OSSC'
 };
 function privateFolder_(folder){
  if(folder.getSharingAccess()!==DriveApp.Access.PRIVATE)throw Error('พื้นที่เก็บคำร้องต้องเป็นส่วนตัว');
  return folder;
 }
+function privateChildFolder_(parent,name){
+ const existing=parent.getFoldersByName(name);
+ return privateFolder_(existing.hasNext()?existing.next():parent.createFolder(name));
+}
+function privateIntakeRoot_(){
+ // Evidence storage was created by initializeV2() under the deploying account.
+ const evidence=privateFolder_(DriveApp.getFolderById(cfg_().folders.evidence));
+ return privateChildFolder_(evidence,'คำร้องเรียนส่วนตัว');
+}
 function caseFolder_(caseId,intakeType,ownerEmail){
- if(!/^NPT-\d{8}-[A-F0-9]{12}$/.test(caseId))throw Error('เลขรับเรื่องไม่ถูกต้อง');
+ if(!/^NPT-\\d{8}-[A-F0-9]{12}$/.test(caseId))throw Error('เลขรับเรื่องไม่ถูกต้อง');
  const date=caseId.slice(4,8)+'-'+caseId.slice(8,10)+'-'+caseId.slice(10,12);
- // Historical cases stay where they were stored. Never relocate old files.
- const oldRoot=privateFolder_(DriveApp.getFolderById(cfg_().folders.evidence));
- const oldDays=oldRoot.getFoldersByName(date);
+ const evidence=privateFolder_(DriveApp.getFolderById(cfg_().folders.evidence));
+ // Preserve access to existing private historical cases without relocating files.
+ const oldDays=evidence.getFoldersByName(date);
  if(oldDays.hasNext()){
   const oldDay=privateFolder_(oldDays.next()),oldCases=oldDay.getFoldersByName(caseId);
   if(oldCases.hasNext())return privateFolder_(oldCases.next());
  }
  const details=intakeType?{intakeType}:intakeDetails_(caseId);
  const type=details?.intakeType;
- if(!Object.prototype.hasOwnProperty.call(INTAKE_DRIVE_ROOTS_,type))throw Error('ไม่พบหัวข้อร้องเรียนสำหรับจัดเก็บไฟล์');
- const root=privateFolder_(DriveApp.getFolderById(INTAKE_DRIVE_ROOTS_[type]));
- const days=root.getFoldersByName(date);
- const day=privateFolder_(days.hasNext()?days.next():root.createFolder(date));
+ if(!Object.prototype.hasOwnProperty.call(INTAKE_PRIVATE_NAMES_,type))throw Error('ไม่พบหัวข้อร้องเรียนสำหรับจัดเก็บไฟล์');
+ const typeRoot=privateChildFolder_(privateIntakeRoot_(),INTAKE_PRIVATE_NAMES_[type]);
+ const day=privateChildFolder_(typeRoot,date);
  const existing=day.getFolders(),prefix=caseId+'__';
  while(existing.hasNext()){
   const folder=existing.next();
   if(folder.getName().startsWith(prefix))return privateFolder_(folder);
  }
- // The timestamp and email describe the submission; the unique caseId prevents collisions.
+ // Separate each complainant's case by date, time, email, and unique case ID.
  const email=String(ownerEmail||case_(caseId).email||'').toLowerCase().replace(/[^a-z0-9@._-]/g,'_').slice(0,140);
  const time=Utilities.formatDate(new Date(),'Asia/Bangkok','HHmmss');
  return privateFolder_(day.createFolder(prefix+time+'__'+email));
+}
+function preparePrivateIntakeFolders(){
+ return lock_(()=>{
+  const me=Session.getActiveUser().getEmail().toLowerCase();
+  if(!me||me!==cfg_().adminEmail.toLowerCase())throw Error('ต้องรันด้วยบัญชีผู้ดูแลจาก Apps Script editor');
+  const root=privateIntakeRoot_();
+  const result={};
+  Object.keys(INTAKE_PRIVATE_NAMES_).forEach(type=>{
+   const folder=privateChildFolder_(root,INTAKE_PRIVATE_NAMES_[type]);
+   result[type]={name:folder.getName(),id:folder.getId()};
+  });
+  return JSON.stringify(result);
+ });
 }
 function caseSubfolder_(caseId,module,intakeType,ownerEmail){
  const parent=caseFolder_(caseId,intakeType,ownerEmail);
