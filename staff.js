@@ -7,34 +7,33 @@ document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>switchTab(b.dat
 function renderIntakeTypeTabs(){const tabs=$('#intakeTypeTabs');tabs.replaceChildren();$('#caseSearchPanel').classList.add('hidden');$('#selectedIntakeTitle').classList.add('hidden');for(const [key,label] of Object.entries(INTAKE_LABELS)){const btn=make('button',label);btn.type='button';btn.setAttribute('aria-pressed',String(selectedIntakeType===key));btn.onclick=()=>{selectedIntakeType=key;casePage=1;$('#staffSearch').value='';$('#staffCases').replaceChildren();$('#caseSearchPanel').classList.remove('hidden');$('#selectedIntakeTitle').classList.remove('hidden');$('#selectedIntakeTitle').textContent=label;renderIntakeTypeTabs();loadStaffCases()};tabs.append(btn)}if(selectedIntakeType){$('#caseSearchPanel').classList.remove('hidden');$('#selectedIntakeTitle').classList.remove('hidden');$('#selectedIntakeTitle').textContent=INTAKE_LABELS[selectedIntakeType]}}
 async function loadStaffCases(append=false){if(!selectedIntakeType)return;try{const r=await api('staffCases',{intakeType:selectedIntakeType,search:$('#staffSearch').value,page:casePage});if(!append)$('#staffCases').replaceChildren();if(!r.items.length&&!append)$('#staffCases').textContent='ไม่พบเรื่องร้องเรียนในหัวข้อนี้';r.items.forEach(c=>{const a=make('article');a.className='case-card';a.append(make('strong',c.id),make('h3',c.subject),make('span',INTAKE_LABELS[c.category]||c.category),make('span',c.status));const b=make('button','เปิดเรื่อง');b.onclick=()=>openStaffCase(c.id);a.append(b);if(can('cases','delete',c.category)){const del=make('button','ลบเรื่อง');del.onclick=async()=>{if(!confirm('ลบเรื่องนี้ออกจากรายการใช้งาน? ข้อมูลยังเก็บเพื่อการตรวจสอบ'))return;try{await api('deleteCase',{id:c.id});loadStaffCases()}catch(e){notice(e.message)}};a.append(del)}$('#staffCases').append(a)});$('#moreCases').classList.toggle('hidden',!r.more);staffMessage('')}catch(e){staffMessage(e.message)}}
 $('#findCases').onclick=()=>{casePage=1;loadStaffCases()};$('#moreCases').onclick=()=>{casePage++;loadStaffCases(true)};
-function renderStaffTracking(caseId) {
+function renderStaffTracking(c) {
   const holder = $('#staffTracking');
+  const pdfs = (c.updates || []).flatMap(u => u.files || []).filter(f =>
+    f.mime === 'application/pdf' || /\\.pdf$/i.test(f.name || '')
+  );
+  holder.replaceChildren();
+  // This QR is a tracking-link QR, not a QR extracted from the PDF.
+  // Never show it before a staff reply includes a PDF attachment.
+  if (!pdfs.length) return;
   const url = new URL('index.html', location.href);
-  url.hash = new URLSearchParams({case: caseId}).toString();
+  url.hash = new URLSearchParams({case: c.id}).toString();
   const link = make('a', 'เปิดหน้าติดตามเรื่องนี้');
   link.href = url.href;
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
-  const copy = make('button', 'คัดลอกลิงก์สำหรับส่งผู้ร้อง');
-  copy.type = 'button';
-  copy.onclick = async () => {
-    try {
-      await navigator.clipboard.writeText(url.href);
-      notice('คัดลอกลิงก์แล้ว');
-    } catch {
-      notice('กดค้างหรือคลิกขวาที่ลิงก์เพื่อคัดลอก');
-    }
-  };
-  holder.replaceChildren(make('h3', 'QR และลิงก์สำหรับส่งผู้ร้อง'), link, copy);
+  holder.append(make('h3', 'เอกสาร PDF ตอบกลับและลิงก์ติดตาม'), link);
+  pdfs.forEach(f => {
+    const b = make('button', 'เปิด PDF ตอบกลับ: ' + f.name);
+    b.type = 'button';
+    b.onclick = () => openFile(f.id, holder).catch(e => notice(e.message));
+    holder.append(b);
+  });
   if (typeof qrcode !== 'function') return;
-
   const qr = qrcode(0, 'M');
   qr.addData(url.href);
   qr.make();
-
-  const scale = 8;
-  const border = 4;
-  const size = qr.getModuleCount();
+  const scale = 8, border = 4, size = qr.getModuleCount();
   const canvas = make('canvas');
   canvas.width = canvas.height = (size + 2 * border) * scale;
   const context = canvas.getContext('2d');
@@ -47,22 +46,53 @@ function renderStaffTracking(caseId) {
       if (qr.isDark(row, col)) context.fillRect((col + border) * scale, (row + border) * scale, scale, scale);
     }
   }
-
   const data = canvas.toDataURL('image/png');
   const image = make('img');
   image.src = data;
-  image.alt = 'QR สำหรับติดตามเรื่อง ' + caseId;
+  image.alt = 'QR สำหรับติดตามเรื่อง ' + c.id;
   image.width = image.height = 168;
-  const download = make('a', 'ดาวน์โหลด QR (PNG)');
+  const download = make('a', 'ดาวน์โหลด QR ติดตามเรื่อง (PNG)');
   download.className = 'button';
   download.href = data;
-  download.download = caseId + '-qr.png';
+  download.download = c.id + '-qr.png';
   const preview = make('p');
   preview.append(image);
   holder.append(preview, download);
 }
+function renderStaffEvidence(files) {
+  const holder = $('#evidence');
+  holder.replaceChildren();
+  if (!files || !files.length) {
+    holder.append(make('p', 'ไม่มีไฟล์หลักฐานแนบ'));
+    return;
+  }
+  holder.append(make('h3', 'ไฟล์หลักฐานจากผู้ร้อง'));
+  files.forEach(f => {
+    const item = make('div');
+    item.className = 'case-evidence-item';
+    item.append(make('strong', f.name));
+    holder.append(item);
+    const isImage = (f.mime || '').startsWith('image/') || /\\.(jpg|jpeg|png|webp)$/i.test(f.name || '');
+    if (isImage) {
+      const imageHolder = make('div');
+      item.append(imageHolder);
+      openFile(f.id, imageHolder).catch(e => {
+        imageHolder.replaceChildren(make('p', 'เปิดภาพตัวอย่างไม่ได้: ' + e.message));
+        const retry = make('button', 'ลองเปิดไฟล์อีกครั้ง');
+        retry.type = 'button';
+        retry.onclick = () => openFile(f.id, imageHolder).catch(x => notice(x.message));
+        imageHolder.append(retry);
+      });
+    } else {
+      const b = make('button', 'เปิดหลักฐาน: ' + f.name);
+      b.type = 'button';
+      b.onclick = () => openFile(f.id, item).catch(e => notice(e.message));
+      item.append(b);
+    }
+  });
+}
 
-async function openStaffCase(id){try{const c=await api('staffCase',{id});$('#staffCaseTitle').textContent=c.id;renderStaffTracking(c.id);$('#staffCaseInfo').textContent=[c.subject,'หมวด: '+c.category,'ผู้ร้อง: '+c.name,'บัญชี: '+c.email,'โทร: '+c.phone,'สถานที่: '+c.location,c.details,...(c.intakeDetails?['ประเภทแบบฟอร์ม: '+c.intakeDetails.intakeType,...Object.entries(c.intakeDetails.intakeFields||{}).map(([k,v])=>k+': '+v)]:[])].join('\n');$('#evidence').replaceChildren();c.evidence.forEach(f=>{const b=make('button','หลักฐาน: '+f.name);b.onclick=()=>openFile(f.id,$('#evidence')).catch(e=>notice(e.message));$('#evidence').append(b)});$('#staffHistory').replaceChildren();c.updates.slice().reverse().forEach(u=>{const a=make('article');a.append(make('small',new Date(u.at).toLocaleString('th-TH')+' · '+u.actor),make('h3',u.status),make('pre',u.note),make('pre','บันทึกภายใน: '+u.internal));u.files.forEach(f=>{const b=make('button','ไฟล์ตอบกลับ: '+f.name);b.onclick=()=>openFile(f.id,a).catch(e=>notice(e.message));a.append(b)});(u.links||[]).forEach(l=>{const url=safeLink(l.url);if(url){const link=make('a',l.title+' ↗');link.href=url;link.target='_blank';link.rel='noopener noreferrer';a.append(link)}});$('#staffHistory').append(a)});const form=$('#replyForm');form.reset();form.elements.id.value=c.id;form.elements.requestId.value=uid();form.elements.status.value=c.status;const edit=can('cases','edit',c.category);form.classList.toggle('hidden',!['edit','upload','addLink'].some(op=>can('cases',op,c.category)));form.elements.namedItem('status').disabled=!edit;form.elements.namedItem('internal').disabled=!edit;form.elements.namedItem('files').disabled=!can('cases','upload',c.category);form.elements.namedItem('linkTitle').disabled=!can('cases','addLink',c.category);form.elements.namedItem('linkUrl').disabled=!can('cases','addLink',c.category);if(!$('#staffCaseDialog').open)$('#staffCaseDialog').showModal()}catch(e){staffMessage(e.message)}}
+async function openStaffCase(id){try{const c=await api('staffCase',{id});$('#staffCaseTitle').textContent=c.id;renderStaffTracking(c);$('#staffCaseInfo').textContent=[c.subject,'หมวด: '+c.category,'ผู้ร้อง: '+c.name,'บัญชี: '+c.email,'โทร: '+c.phone,'สถานที่: '+c.location,c.details,...(c.intakeDetails?['ประเภทแบบฟอร์ม: '+c.intakeDetails.intakeType,...Object.entries(c.intakeDetails.intakeFields||{}).map(([k,v])=>k+': '+v)]:[])].join('\n');renderStaffEvidence(c.evidence);$('#staffHistory').replaceChildren();c.updates.slice().reverse().forEach(u=>{const a=make('article');a.append(make('small',new Date(u.at).toLocaleString('th-TH')+' · '+u.actor),make('h3',u.status),make('pre',u.note),make('pre','บันทึกภายใน: '+u.internal));u.files.forEach(f=>{const b=make('button','ไฟล์ตอบกลับ: '+f.name);b.onclick=()=>openFile(f.id,a).catch(e=>notice(e.message));a.append(b)});(u.links||[]).forEach(l=>{const url=safeLink(l.url);if(url){const link=make('a',l.title+' ↗');link.href=url;link.target='_blank';link.rel='noopener noreferrer';a.append(link)}});$('#staffHistory').append(a)});const form=$('#replyForm');form.reset();form.elements.id.value=c.id;form.elements.requestId.value=uid();form.elements.status.value=c.status;const edit=can('cases','edit',c.category);form.classList.toggle('hidden',!['edit','upload','addLink'].some(op=>can('cases',op,c.category)));form.elements.namedItem('status').disabled=!edit;form.elements.namedItem('internal').disabled=!edit;form.elements.namedItem('files').disabled=!can('cases','upload',c.category);form.elements.namedItem('linkTitle').disabled=!can('cases','addLink',c.category);form.elements.namedItem('linkUrl').disabled=!can('cases','addLink',c.category);if(!$('#staffCaseDialog').open)$('#staffCaseDialog').showModal()}catch(e){staffMessage(e.message)}}
 $('#replyForm').onsubmit=async e=>{e.preventDefault();const form=e.target,b=form.querySelector('button');b.disabled=true;try{await api('reply',{id:form.elements.id.value,requestId:form.elements.requestId.value,status:form.elements.namedItem('status').value,note:form.elements.namedItem('note').value,internal:form.elements.namedItem('internal').value,links:form.elements.namedItem('linkUrl').value?[{title:form.elements.namedItem('linkTitle').value||'ลิงก์ประกอบ',url:form.elements.namedItem('linkUrl').value}]:[],files:await uploadFiles(form.elements.namedItem('files'))});await openStaffCase(form.elements.id.value);notice('บันทึกแล้ว');loadStaffCases()}catch(x){notice(x.message)}finally{b.disabled=false}};
 async function loadStaffContent(){try{const r=await api('staffContent',{type:staffModule});$('#contentList').replaceChildren();r.forEach(c=>{const a=make('article');a.className='case-card';a.append(make('strong',c.title),make('span',c.published?'เผยแพร่':'ฉบับร่าง'));if(can(staffModule,'edit')){const b=make('button','แก้ไข');b.onclick=()=>fillContent(c);a.append(b)}if(can(staffModule,'delete')){const b=make('button','ลบ');b.onclick=async()=>{if(!confirm('ยกเลิกเผยแพร่และลบรายการนี้?'))return;try{await api('deleteContent',{id:c.id});loadStaffContent()}catch(e){notice(e.message)}};a.append(b)}$('#contentList').append(a)})}catch(e){staffMessage(e.message)}}
 function fillContent(c={}){const f=$('#contentForm');f.reset();['id','title','body','link','sort'].forEach(k=>f.elements[k].value=c[k]??(k==='sort'?0:''));f.elements.namedItem('published').checked=!!c.published;f.classList.remove('hidden')}
