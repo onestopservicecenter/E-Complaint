@@ -48,7 +48,7 @@ async function submitIntake(form,item){
  if(!form.reportValidity())return;
  const requiredConsent=item.path==='complaint-reward.html'?'acceptTerms':
   item.path==='complaint-no-reward.html'?'consent':'confirm';
- if(!form.querySelector('#'+requiredConsent)?.checked){notice('กรุณายืนยันข้อมูลและรับทราบข้อตกลงก่อน');return}
+ if(!form.ownerDocument.getElementById(requiredConsent)?.checked){notice('กรุณายืนยันข้อมูลและรับทราบข้อตกลงก่อน');return}
  const files=[...form.querySelectorAll('input[type="file"]')].flatMap(e=>[...e.files]);
  if(files.length>5||files.some(f=>!f.size||f.size>10485760)){
   notice('แนบได้สูงสุด 5 ไฟล์ ไฟล์ละไม่เกิน 10 MB');return;
@@ -94,7 +94,7 @@ function bindIntakeFrame(item){
  // same-origin parent enables and submits them through its active session.
  if(!user){frame.src='about:blank';return}
  if(!intakeNoticeReady){
-  const formControls=form.querySelectorAll('input,textarea,select,button');
+  const formControls=doc.querySelectorAll('#termsGate input, form input, form textarea, form select, form button');
   formControls.forEach(el=>el.disabled=true);
   const msg=$('#intakeMessage');if(msg)msg.textContent='ยังไม่เปิดรับข้อมูลผ่านแบบฟอร์ม กรุณารอหน่วยงานกำหนดข้อมูลติดต่อและประกาศความเป็นส่วนตัว';
   frame.style.height=Math.max(1100,doc.documentElement.scrollHeight+48)+'px';
@@ -103,7 +103,7 @@ function bindIntakeFrame(item){
  doc.querySelector('#notLive')?.remove();
  doc.querySelector('#openRealForm')?.remove();
  form.noValidate=false;
- form.querySelectorAll('input,textarea,select,button').forEach(el=>el.disabled=false);
+ doc.querySelectorAll('#termsGate input, form input, form textarea, form select, form button').forEach(el=>el.disabled=false);
  if(form.dataset.intakeBound!=='1'){
   form.addEventListener('submit',event=>{event.preventDefault();submitIntake(form,item).catch(e=>notice(e.message))},true);
   form.dataset.intakeBound='1';
