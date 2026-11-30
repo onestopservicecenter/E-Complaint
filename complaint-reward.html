@@ -104,7 +104,9 @@ button{background:#0869b4;color:white;border:0;border-radius:8px;padding:13px 22
   "use strict";
   const form=document.querySelector("form");
   const all=document.querySelectorAll("input, textarea, select, button");
-  all.forEach(e=>{e.disabled=true;});
+  // The terms checkbox can always be selected. The authenticated parent page
+  // separately gates all personal-data inputs until consent and site notices are ready.
+  all.forEach(e=>{if(e.id!=='acceptTerms')e.disabled=true;});
   const url=window.ECOMPLAINT_INTAKE_WEBAPP_URL;
   const link=document.getElementById("openRealForm");
   try{
