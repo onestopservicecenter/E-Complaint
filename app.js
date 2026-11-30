@@ -104,6 +104,20 @@ function bindIntakeFrame(item){
  doc.querySelector('#openRealForm')?.remove();
  form.noValidate=false;
  doc.querySelectorAll('#termsGate input, form input, form textarea, form select, form button').forEach(el=>el.disabled=false);
+ // Reward applicants must accept the terms before entering any form data.
+ // Keep the consent checkbox enabled, but lock every form control until accepted.
+ if(item.path==='complaint-reward.html'){
+  const consent=doc.getElementById('acceptTerms');
+  const syncConsentGate=()=>{
+   const canEdit=!!intakeNoticeReady&&!!consent?.checked;
+   form.querySelectorAll('input,textarea,select,button').forEach(el=>el.disabled=!canEdit);
+  };
+  if(consent&&consent.dataset.intakeGateBound!=='1'){
+   consent.addEventListener('change',syncConsentGate);
+   consent.dataset.intakeGateBound='1';
+  }
+  syncConsentGate();
+ }
  if(form.dataset.intakeBound!=='1'){
   form.addEventListener('submit',event=>{event.preventDefault();submitIntake(form,item).catch(e=>notice(e.message))},true);
   form.dataset.intakeBound='1';
