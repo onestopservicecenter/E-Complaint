@@ -139,7 +139,7 @@ function privateIntakeRoot_(){
  return privateChildFolder_(evidence,'คำร้องเรียนส่วนตัว');
 }
 function caseFolder_(caseId,intakeType,ownerEmail){
- if(!/^NPT-\\d{8}-[A-F0-9]{12}$/.test(caseId))throw Error('เลขรับเรื่องไม่ถูกต้อง');
+ if(!/^NPT-\d{8}-[A-F0-9]{12}$/.test(caseId))throw Error('เลขรับเรื่องไม่ถูกต้อง');
  const date=caseId.slice(4,8)+'-'+caseId.slice(8,10)+'-'+caseId.slice(10,12);
  const evidence=privateFolder_(DriveApp.getFolderById(cfg_().folders.evidence));
  // Preserve access to existing private historical cases without relocating files.
