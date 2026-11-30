@@ -12,10 +12,17 @@
 </script>
 <script defer src="app.js?v=20261126-four-intake">
 </script>
-<script defer src="staff.js?v=20261126-four-intake">
+<script defer src="staff.js?v=20261130-intake-panels">
 </script>
 <script src="https://accounts.google.com/gsi/client" async defer>
 </script>
+<style>
+.intake-type-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0}
+.intake-type-tabs button{border:1px solid #b8d0e7;background:#f3f8fe;color:#064b8d;padding:18px;text-align:left;border-radius:10px;font-weight:700;cursor:pointer}
+.intake-type-tabs button[aria-pressed="true"]{background:#095ba6;color:#fff}
+.staff-tools{margin-bottom:18px}.staff-tools summary{cursor:pointer;color:#095ba6;font-weight:600;padding:9px 0}
+@media(max-width:680px){.intake-type-tabs{grid-template-columns:1fr}}
+</style>
 </head>
 <body data-staff="true">
 <div class="top">
@@ -35,17 +42,23 @@
 <button class="login-button">เข้าสู่ระบบด้วย Google</button>
 </section>
 <section id="workspace" class="hidden">
+<details id="siteManage" class="staff-tools">
+<summary>เครื่องมือจัดการเว็บไซต์</summary>
 <nav class="workspace-tabs">
-<button data-tab="cases">เรื่องร้องเรียน</button>
+<button data-tab="cases">กลับไปเรื่องร้องเรียน</button>
 <button data-tab="banner">แบนเนอร์</button>
 <button data-tab="news">ข่าวประชาสัมพันธ์</button>
 <button data-tab="alert">ข่าวเตือนภัย</button>
 <button data-tab="permissions">สิทธิ์เจ้าหน้าที่</button>
 <button data-tab="settings">ข้อมูลเว็บไซต์</button>
 </nav>
+</details>
 <section id="casesPanel" class="panel">
 <h2>เรื่องร้องเรียน</h2>
-
+<p>เลือกหัวข้อร้องเรียนเพื่อดูรายการที่ได้รับอนุญาต</p>
+<div id="intakeTypeTabs" class="intake-type-tabs" role="group" aria-label="หัวข้อร้องเรียน"></div>
+<h3 id="selectedIntakeTitle" class="hidden"></h3>
+<div id="caseSearchPanel" class="hidden">
 <div class="toolbar">
 <input id="staffSearch" placeholder="ค้นหาเลขรับเรื่องหรือหัวข้อ" aria-label="ค้นหาเรื่อง">
 <button id="findCases">ค้นหา</button>
@@ -53,6 +66,7 @@
 <div id="staffCases">
 </div>
 <button id="moreCases" class="hidden">โหลดเพิ่ม</button>
+</div>
 </section>
 <section id="contentPanel" class="panel hidden">
 <h2 id="contentHeading">
