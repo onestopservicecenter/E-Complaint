@@ -12,7 +12,7 @@
 </script>
 <script defer src="app.js?v=20261126-four-intake">
 </script>
-<script defer src="staff.js?v=20261130-evidence-preview-pdf-gate">
+<script defer src="staff.js?v=20261203-reply-inline-status">
 </script>
 <script src="https://accounts.google.com/gsi/client" async defer>
 </script>
@@ -22,6 +22,10 @@
 .intake-type-tabs button[aria-pressed="true"]{background:#095ba6;color:#fff}
 .staff-tools{margin-bottom:18px}.staff-tools summary{cursor:pointer;color:#095ba6;font-weight:600;padding:9px 0}
 @media(max-width:680px){.intake-type-tabs{grid-template-columns:1fr}}
+#staffCaseDialog .staff-case-footer{position:sticky;bottom:-1px;background:#fff;border-top:1px solid #dce5ed;padding:12px 4px 6px;margin-top:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;z-index:1}
+#staffCaseDialog .staff-reply-message{margin:0;flex:1 1 250px;font-weight:600;line-height:1.6}
+#staffCaseDialog .staff-reply-message[data-state="success"]{color:#137548}
+#staffCaseDialog .staff-reply-message[data-state="error"]{color:#aa2f24}
 </style>
 </head>
 <body data-staff="true">
@@ -171,8 +175,12 @@
 <label>รูปภาพหรือเอกสารตอบกลับ<input name="files" type="file" multiple accept="image/jpeg,image/png,application/pdf">
 <small>3 ไฟล์ ไฟล์ละไม่เกิน 5 MB</small>
 </label>
-<button>บันทึกและแจ้งผล</button>
+<button type="submit">บันทึกและแจ้งผล</button>
 </form>
+<div class="staff-case-footer">
+<p id="staffReplyMessage" class="staff-reply-message" role="status" aria-live="polite" aria-atomic="true"></p>
+<button type="button" class="close-dialog">ปิด</button>
+</div>
 </dialog>
 <div id="toast" role="status">
 </div>
