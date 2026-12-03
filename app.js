@@ -304,7 +304,26 @@ async function loadContent(){
 }
 
 async function loadMyCases(){if(!user)return;try{$('#trackMessage').textContent='';const r=await api('myCases');const holder=$('#myCases');holder.replaceChildren();if(!r.length)holder.append(make('p','ยังไม่มีเรื่องร้องเรียนในบัญชีนี้'));r.forEach(c=>{const a=make('article');a.className='case-card';a.append(make('strong',c.id),make('h3',c.subject),make('span',c.status));const b=make('button','ดูสถานะและเอกสารตอบกลับ');b.onclick=()=>openMyCase(c.id);a.append(b);holder.append(a)});const id=new URLSearchParams(location.hash.slice(1)).get('case');if(id)await openMyCase(id)}catch(e){$('#trackMessage').textContent=e.message}}
-async function openMyCase(id){try{const c=await api('case',{id}),holder=$('#caseBody');holder.replaceChildren(make('h2',c.id),make('h3',c.subject),make('p','สถานะ: '+c.status));c.updates.slice().reverse().forEach(u=>{const a=make('article');a.append(make('small',new Date(u.at).toLocaleString('th-TH')),make('h3',u.status),make('pre',u.note));u.files.forEach(f=>{const b=make('button',(f.mime.startsWith('image/')?'ดูรูปภาพ: ':'เปิดเอกสาร: ')+f.name);b.onclick=()=>openFile(f.id,a).catch(e=>notice(e.message));a.append(b)});(u.links||[]).forEach(l=>{const url=safeLink(l.url);if(url){const link=make('a',l.title+' ↗');link.href=url;link.target='_blank';link.rel='noopener noreferrer';a.append(link)}});holder.append(a)});$('#caseDialog').showModal()}catch(e){notice(e.message)}}
+async function previewReplyPdf(file,button){
+ const area=make('div');area.className='reply-pdf-preview';area.setAttribute('role','region');area.setAttribute('aria-label','ตัวอย่างเอกสาร PDF: '+file.name);
+ const status=make('p','กำลังโหลดเอกสาร PDF…');status.setAttribute('role','status');area.append(status);
+ button.insertAdjacentElement('afterend',area);button.disabled=true;
+ try{
+  const p=await api('file',{id:file.id});
+  if(p.mime!=='application/pdf')throw Error('ไฟล์นี้ไม่ใช่ PDF');
+  const bytes=Uint8Array.from(atob(p.base64),c=>c.charCodeAt(0));
+  const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
+  const frame=make('iframe');frame.className='reply-pdf-frame';frame.title='ตัวอย่าง PDF: '+p.name;frame.src=url+'#toolbar=1';
+  const actions=make('div');actions.className='reply-pdf-actions';
+  const download=make('a','ดาวน์โหลด '+p.name);download.href=url;download.download=p.name;actions.append(download);
+  area.replaceChildren(frame,actions);
+  const dialog=$('#caseDialog');
+  if(dialog)dialog.addEventListener('close',()=>{frame.removeAttribute('src');URL.revokeObjectURL(url);area.remove()},{once:true});
+  area.scrollIntoView({block:'nearest',behavior:'smooth'});
+ }catch(error){area.remove();throw error}
+ finally{button.disabled=false}
+}
+async function openMyCase(id){try{const c=await api('case',{id}),holder=$('#caseBody');holder.replaceChildren(make('h2',c.id),make('h3',c.subject),make('p','สถานะ: '+c.status));c.updates.slice().reverse().forEach(u=>{const a=make('article');a.append(make('small',new Date(u.at).toLocaleString('th-TH')),make('h3',u.status),make('pre',u.note));u.files.forEach(f=>{const pdf=f.mime==='application/pdf',b=make('button',(pdf?'ดู PDF: ':f.mime.startsWith('image/')?'ดูรูปภาพ: ':'เปิดเอกสาร: ')+f.name);b.onclick=()=>{if(pdf){if(b.nextElementSibling?.classList.contains('reply-pdf-preview')){b.nextElementSibling.scrollIntoView({block:'nearest'});return}previewReplyPdf(f,b).catch(e=>notice(e.message))}else openFile(f.id,a).catch(e=>notice(e.message))};a.append(b)});(u.links||[]).forEach(l=>{const url=safeLink(l.url);if(url){const link=make('a',l.title+' ↗');link.href=url;link.target='_blank';link.rel='noopener noreferrer';a.append(link)}});holder.append(a)});$('#caseDialog').showModal()}catch(e){notice(e.message)}}
 if ($('#complaint')) {
   $('#prevAlert').onclick = () => $('#alertCards').scrollBy({left: -380, behavior: 'smooth'});
   $('#nextAlert').onclick = () => $('#alertCards').scrollBy({left: 380, behavior: 'smooth'});
