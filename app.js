@@ -315,8 +315,10 @@ async function previewReplyPdf(file,button){
   const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
   const frame=make('iframe');frame.className='reply-pdf-frame';frame.title='ตัวอย่าง PDF: '+p.name;frame.src=url+'#toolbar=1';
   const actions=make('div');actions.className='reply-pdf-actions';
-  const download=make('a','ดาวน์โหลด '+p.name);download.href=url;download.download=p.name;actions.append(download);
+  const openTab=make('a','เปิด PDF ในแท็บใหม่');openTab.href=url;openTab.target='_blank';openTab.rel='noopener noreferrer';
+  const download=make('a','ดาวน์โหลด '+p.name);download.href=url;download.download=p.name;actions.append(openTab,download);
   area.replaceChildren(frame,actions);
+  button.textContent='กำลังแสดง PDF: '+p.name;
   const dialog=$('#caseDialog');
   if(dialog)dialog.addEventListener('close',()=>{frame.removeAttribute('src');URL.revokeObjectURL(url);area.remove()},{once:true});
   area.scrollIntoView({block:'nearest',behavior:'smooth'});
