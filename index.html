@@ -12,7 +12,7 @@
 </script>
 <script defer src="vendor/qrcode.js">
 </script>
-<script defer src="app.js?v=20261130-intake-status-spacing">
+<script defer src="app.js?v=20261203-pdf-reply-preview">
 </script>
 <script src="https://accounts.google.com/gsi/client" async defer>
 </script>
@@ -302,6 +302,14 @@ a.complaint-choice-link:focus-visible{outline:3px solid #2196f3;outline-offset:3
 <div id="articleBody">
 </div>
 </dialog>
+<style>
+/* PDF preview for authenticated citizens in complaint tracking. */
+.reply-pdf-preview{margin:12px 0 20px;max-width:100%;border:1px solid #d5e3ed;border-radius:10px;background:#f5f8fc;padding:10px}
+.reply-pdf-frame{display:block;width:100%;height:min(65vh,650px);min-height:320px;border:0;border-radius:6px;background:#fff}
+.reply-pdf-actions{display:flex;flex-wrap:wrap;gap:12px;padding:12px 4px 2px}
+.reply-pdf-actions a{display:inline-block;color:#075da8;font-weight:600;text-decoration:underline}
+@media(max-width:600px){.reply-pdf-frame{min-height:260px;height:54vh}}
+</style>
 <dialog id="caseDialog">
 <button class="close-dialog">ปิด</button>
 <div id="caseBody">
