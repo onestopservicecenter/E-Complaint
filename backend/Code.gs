@@ -52,6 +52,25 @@ function initializeV2(){return lock_(()=>{
  return 'ติดตั้งแล้ว ตั้ง Script Properties: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET และ Deploy เว็บแอป';
 })}
 function thaiDay_(value){const date=new Date(value);if(!Number.isFinite(date.getTime()))return '';return Utilities.formatDate(date,'Asia/Bangkok','yyyy-MM-dd')}
+/** Run once from the Apps Script editor; never exposed through api(). */
+function configureProductionAccess(){return lock_(()=>{
+ const me=String(Session.getActiveUser().getEmail()||'').trim().toLowerCase();
+ const effective=String(Session.getEffectiveUser().getEmail()||'').trim().toLowerCase();
+ const c=cfg_(),adminEmail='thanaporn.map@thaimooc.ac.th';
+ if(!me||me!==effective||![String(c.adminEmail).toLowerCase(),adminEmail].includes(me))throw Error('รันจาก Apps Script editor ด้วยบัญชีผู้ดูแลปัจจุบันหรือผู้ดูแลที่กำหนด');
+ ensureTables_(db_());
+ const permissions={cases:{}};
+ [...CATS_,...INTAKE_TYPES_].forEach(category=>{permissions.cases[category]={view:true,addLink:true,upload:true,edit:true,delete:false}});
+ ['banner','news','alert'].forEach(module=>{permissions[module]={view:true,add:true,edit:true,delete:false}});
+ // Preserve existing permissions and disabled accounts when setup is run again.
+ ['ossc73@gmail.com','kbs.npt170@gmail.com'].forEach(email=>{
+  if(!rows_('Staff').some(s=>String(s.email).trim().toLowerCase()===email))add_('Staff',{email,displayName:email,active:true,permissions:JSON.stringify(permissions)});
+ });
+ c.adminEmail=adminEmail;
+ prop_().setProperty('CONFIG_V2',JSON.stringify(c));
+ audit_({email:me},'production-access-configured',adminEmail);
+ return {adminEmail,staff:rows_('Staff').filter(s=>['ossc73@gmail.com','kbs.npt170@gmail.com'].includes(String(s.email).toLowerCase())).map(s=>({email:s.email,active:bool_(s.active)})),citizenRegistration:'Google accounts; no email allowlist',oauthPublishingStatus:'ตรวจใน Google Cloud Console; ฟังก์ชันนี้ไม่เปลี่ยนสถานะ OAuth'};
+})}
 function siteOrigin_(){const value=(prop_().getProperty('SITE_ORIGIN')||'https://onestopservicecenter.github.io').trim().replace(/\/+$/,'');if(!/^https:\/\/[^/?#\s]+$/.test(value))throw Error('SITE_ORIGIN ต้องเป็น HTTPS origin โดยไม่ใส่ path');return value}
 function doGet(e){const t=HtmlService.createTemplateFromFile('Bridge');t.siteOrigin=siteOrigin_();t.channel=/^[a-f0-9-]{36}$/i.test(e?.parameter?.channel||'')?e.parameter.channel:'';return t.evaluate().setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)}
 function jsonFetch_(url,options={}){const r=UrlFetchApp.fetch(url,{...options,muteHttpExceptions:true,followRedirects:false});if(r.getResponseCode()!==200)throw Error('ไม่สามารถยืนยันบัญชี Google ได้');return JSON.parse(r.getContentText())}
@@ -69,14 +88,13 @@ function beginLogin_(d){
  properties.setProperty('idnonce:'+stateKey,JSON.stringify({keyHash,createdAt:now}));
  return {state};
 }
-function completeLogin_(d){const state=text_(d.state,100,30),key=text_(d.browserKey,150,30),code=text_(d.code,3000,1),cache=CacheService.getScriptCache();const cacheKey='oauth:'+hash_(state);if(cache.get(cacheKey)!==hash_(key))throw Error('คำขอเข้าสู่ระบบหมดอายุ กรุณาลองใหม่');cache.remove(cacheKey);const p=prop_();const token=jsonFetch_('https://oauth2.googleapis.com/token',{method:'post',payload:{code,client_id:p.getProperty('GOOGLE_CLIENT_ID'),client_secret:p.getProperty('GOOGLE_CLIENT_SECRET'),redirect_uri:siteOrigin_(),grant_type:'authorization_code'}});const identity=jsonFetch_('https://openidconnect.googleapis.com/v1/userinfo',{headers:{Authorization:'Bearer '+token.access_token}});if(!identity.sub||!identity.email||identity.email_verified!==true)throw Error('บัญชี Google ยังไม่ยืนยันอีเมล');if(!identity.email.toLowerCase().endsWith('@gmail.com')&&!identity.hd)throw Error('รองรับบัญชี Gmail หรือ Google Workspace ที่ยืนยันแล้ว');const secret=random_(),u={sub:identity.sub,email:identity.email.toLowerCase(),name:identity.name||identity.email};add_('Sessions',{hash:hash_(secret),sub:u.sub,email:u.email,name:u.name,expiresAt:new Date(Date.now()+3600000).toISOString()});audit_(u,'login','');return {session:secret,user:publicUser_(u)}}
+function completeLogin_(d){const state=text_(d.state,100,30),key=text_(d.browserKey,150,30),code=text_(d.code,3000,1),cache=CacheService.getScriptCache();const cacheKey='oauth:'+hash_(state);consumeLoginChallenge_(state,key);const p=prop_();const token=jsonFetch_('https://oauth2.googleapis.com/token',{method:'post',payload:{code,client_id:p.getProperty('GOOGLE_CLIENT_ID'),client_secret:p.getProperty('GOOGLE_CLIENT_SECRET'),redirect_uri:siteOrigin_(),grant_type:'authorization_code'}});const identity=jsonFetch_('https://openidconnect.googleapis.com/v1/userinfo',{headers:{Authorization:'Bearer '+token.access_token}});if(!identity.sub||!identity.email||identity.email_verified!==true)throw Error('บัญชี Google ยังไม่ยืนยันอีเมล');const secret=random_(),u={sub:identity.sub,email:identity.email.toLowerCase(),name:identity.name||identity.email};add_('Sessions',{hash:hash_(secret),sub:u.sub,email:u.email,name:u.name,expiresAt:new Date(Date.now()+3600000).toISOString()});audit_(u,'login','');return {session:secret,user:publicUser_(u)}}
 // Google Sign-In ID Token verification for the limited OAuth testing phase.
 // Google tokeninfo validates signature/issuer/expiry; we additionally bind the
 // token to our configured audience and one-time browser nonce. Before opening
 // public production access, replace tokeninfo with a maintained local JWT verifier.
-function completeIdLogin_(d){
- const state=text_(d.state,100,30),key=text_(d.browserKey,150,30);
- const credential=text_(d.credential,10000,100),cache=CacheService.getScriptCache();
+function consumeLoginChallenge_(state,key){
+ const cache=CacheService.getScriptCache();
  const stateHash=hash_(state),cacheKey='oauth:'+stateHash;
  const stored=prop_().getProperty('idnonce:'+stateHash);
  let nonce=null;
@@ -86,6 +104,11 @@ function completeIdLogin_(d){
  }
  prop_().deleteProperty('idnonce:'+stateHash);
  cache.remove(cacheKey);
+}
+function completeIdLogin_(d){
+ const state=text_(d.state,100,30),key=text_(d.browserKey,150,30);
+ const credential=text_(d.credential,10000,100),cache=CacheService.getScriptCache();
+ consumeLoginChallenge_(state,key);
  const clientId=prop_().getProperty('GOOGLE_CLIENT_ID');
  if(!clientId)throw Error('ยังไม่กำหนด GOOGLE_CLIENT_ID');
  const identity=jsonFetch_('https://oauth2.googleapis.com/tokeninfo?id_token='+encodeURIComponent(credential));
@@ -93,7 +116,7 @@ function completeIdLogin_(d){
  if(identity.nonce!==state)throw Error('ข้อมูลยืนยันตัวตนไม่ตรงกับคำขอ');
  if(!/^\d+$/.test(String(identity.exp||''))||Number(identity.exp)*1000<=Date.now())throw Error('Google Token หมดอายุ');
  if(!identity.sub||!identity.email||!(identity.email_verified===true||identity.email_verified==='true'))throw Error('บัญชี Google ยังไม่ยืนยันอีเมล');
- if(!identity.email.toLowerCase().endsWith('@gmail.com')&&!identity.hd)throw Error('รองรับบัญชี Gmail หรือ Google Workspace ที่ยืนยันแล้ว');
+ 
  const u={sub:String(identity.sub),email:String(identity.email).toLowerCase(),name:identity.name||identity.email};
  const session=random_();
  add_('Sessions',{hash:hash_(session),sub:u.sub,email:u.email,name:u.name,expiresAt:new Date(Date.now()+3600000).toISOString()});
@@ -370,3 +393,4 @@ function api(r){if(!r||typeof r.action!=='string')throw Error('คำขอไ�
  if(a==='saveSiteSettings'){admin_(u);return lock_(()=>{const c=cfg_();c.contact=text_(d.contact||'',1000);c.privacyText=text_(d.privacyText||'',5000);prop_().setProperty('CONFIG_V2',JSON.stringify(c));audit_(u,'site-settings','');return {ok:true}})}
  throw Error('ไม่พบคำสั่ง');
 }
+

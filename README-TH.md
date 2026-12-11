@@ -1,3 +1,7 @@
+# ตั้งค่าบัญชีแอดมิน เจ้าหน้าที่ และเปิดรับประชาชน
+
+ดู [คู่มือตั้งสิทธิ์และเปิดใช้งานจริง](PRODUCTION-ACCESS.md) สำหรับบัญชีที่หน่วยงานกำหนด การรัน `configureProductionAccess` และการเปลี่ยน OAuth จาก Testing เป็น Production การอัปเดต GitHub ไม่ได้ Deploy Apps Script หรือเปลี่ยน Google Cloud โดยอัตโนมัติ
+
 # E-Complaint V2 — เว็บไซต์ร้องเรียน สสจ.นครปฐม
 
 แก้เฉพาะ onestopservicecenter/E-Complaint ไม่แก้ระบบ OSSC หรือ repository อื่น
